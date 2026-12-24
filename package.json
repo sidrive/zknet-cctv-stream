@@ -13,6 +13,7 @@
     "build": "npm run build -w web && npm run build -w server",
     "start": "npm run start -w server",
     "test": "npm run test -w server",
+    "recorder": "node --env-file=.env server/dist/recorderCtl.js",
     "db:export": "node scripts/db-export.mjs",
     "release": "bash deploy/release.sh"
   },

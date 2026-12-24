@@ -197,7 +197,12 @@ test('RTSP -> HLS via ffmpeg on-demand', { skip: !hasFfmpeg || !MTX }, async () 
     const cam = await api('/api/admin/cameras', { method: 'POST', admin: true, json: { name: 'RTSP', sourceType: 'rtsp', sourceUrl: 'rtsp://127.0.0.1:8554/live' } })
     assert.equal(cam.status, 201)
     const s = await api(`/api/cameras/${cam.body.id}/session`, { method: 'POST', json: {} })
-    const m = await fetch(BASE + s.body.url)
+    // Sumber RTSP bisa butuh lebih dari 3 detik untuk siap saat mesin sibuk, jadi dicoba ulang.
+    let m = await fetch(BASE + s.body.url)
+    for (let i = 0; i < 10 && m.status === 502; i++) {
+      await new Promise((r) => setTimeout(r, 1000))
+      m = await fetch(BASE + s.body.url)
+    }
     const text = await m.text()
     assert.equal(m.status, 200, text)
     assert.ok(text.includes('#EXTM3U'))

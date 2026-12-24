@@ -8,7 +8,7 @@ const env = process.env
 export const config = {
   port: Number(env.PORT ?? 8080),
   dataDir: path.resolve(env.DATA_DIR ?? path.join(here, '../../data')),
-  // Folder sementara untuk segmen HLS hasil ffmpeg. Hanya buffer bergulir, BUKAN rekaman.
+  // Folder sementara untuk segmen HLS live view. Hanya buffer bergulir; rekaman ada di penyimpanan NVR.
   streamTmpDir: path.resolve(env.STREAM_TMP_DIR ?? path.join(os.tmpdir(), 'zknet-cctv')),
   webDir: path.resolve(env.WEB_DIR ?? path.join(here, '../../web/dist')),
   jwtSecret: env.JWT_SECRET || '',
@@ -27,4 +27,17 @@ export const config = {
   // Batas percobaan kode akses per IP per menit (anti tebak kode). Naikkan hanya
   // bila benar-benar perlu, mis. pada lingkungan uji otomatis.
   unlockRateLimit: Math.max(1, Number(env.UNLOCK_RATE_LIMIT ?? 10)),
+
+  // ---------- Perekam (proses zknet-recorder) ----------
+  ffprobePath: env.FFPROBE_PATH ?? 'ffprobe',
+  // Folder induk yang boleh dijadikan penyimpanan rekaman, dipisah koma. Kosong = perekaman tidak bisa dipakai.
+  recordRoots: (env.RECORD_ROOTS ?? '').split(',').map((s) => s.trim()).filter(Boolean),
+  // Panjang satu file rekaman, sejajar jam dinding (300 = 10.00, 10.05, ...).
+  recordSegmentSeconds: Math.max(2, Number(env.RECORD_SEGMENT_SECONDS ?? 300)),
+  // Seberapa sering pengaturan, penyimpanan, dan macetnya ffmpeg diperiksa.
+  recordTickSeconds: Math.max(0.5, Number(env.RECORD_TICK_SECONDS ?? 5)),
+  // File tidak bertambah selama ini = ffmpeg dianggap macet dan dijalankan ulang.
+  recordStallSeconds: Math.max(3, Number(env.RECORD_STALL_SECONDS ?? 30)),
+  // Seberapa sering rekaman lama dibersihkan.
+  recordCleanupSeconds: Math.max(1, Number(env.RECORD_CLEANUP_SECONDS ?? 60)),
 }

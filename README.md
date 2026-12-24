@@ -2,7 +2,7 @@
 
 Hub streaming CCTV: **landing page publik**, **panel admin**, akses **gratis atau berkode**, pengelompokan **cluster** (juga bisa gratis/berkode), dan bisa **disematkan sebagai mini-app** di aplikasi lain.
 
-> **Aplikasi ini hanya menyalurkan stream — tidak merekam.** Database hanya menyimpan *konfigurasi* (kamera, cluster, admin). Segmen video sementara dari ffmpeg (hanya untuk sumber RTSP) berupa buffer bergulir beberapa detik yang terhapus otomatis.
+> **Live view tidak disimpan.** Segmen dari ffmpeg untuk penonton berupa buffer bergulir beberapa detik. Rekaman hanya dibuat oleh proses terpisah `zknet-recorder`, untuk kamera yang backup-nya dinyalakan admin. Lihat [docs/NVR.md](docs/NVR.md).
 
 ## Fitur
 

@@ -16,6 +16,7 @@ command -v pm2 >/dev/null || { echo "pm2 belum terpasang: npm i -g pm2" >&2; exi
 [ -f .env ] || { echo ".env belum ada: cp .env.example .env lalu isi (PORT, DATA_DIR, SETUP_TOKEN, ...)" >&2; exit 1; }
 
 BRANCH="${BRANCH:-$(git rev-parse --abbrev-ref HEAD)}"
+OLD_HEAD="$(git rev-parse HEAD)"
 git fetch origin "$BRANCH"
 git checkout "$BRANCH"
 git pull --ff-only origin "$BRANCH"
@@ -26,7 +27,20 @@ npm ci --omit=dev -w server
 if pm2 describe zknet-cctv >/dev/null 2>&1; then
   pm2 restart zknet-cctv --update-env
 else
-  pm2 start ecosystem.config.cjs
+  pm2 start ecosystem.config.cjs --only zknet-cctv
+fi
+
+# Perekam NVR (hanya bila RECORD_ROOTS diisi). Di-restart HANYA bila kodenya ikut berubah,
+# supaya update tampilan web tidak memutus rekaman. Setelah mengubah .env: pm2 restart zknet-recorder
+if grep -qE '^RECORD_ROOTS=[[:space:]]*[^[:space:]]' .env; then
+  command -v ffprobe >/dev/null || { echo "ffprobe tidak ditemukan (bagian dari paket ffmpeg)" >&2; exit 1; }
+  if ! pm2 describe zknet-recorder >/dev/null 2>&1; then
+    pm2 start ecosystem.config.cjs --only zknet-recorder
+  elif ! git diff --quiet "$OLD_HEAD" HEAD -- server/dist/recorder.js server/dist/recording server/dist/config.js server/dist/db.js server/package.json package-lock.json; then
+    pm2 restart zknet-recorder
+  else
+    echo "Kode perekam tidak berubah, rekaman tidak diputus."
+  fi
 fi
 pm2 save
 

@@ -18,9 +18,11 @@ console.log("OK  admin:",c("admins"),"cluster:",c("clusters"),"kamera:",c("camer
 
 mkdir -p "$DATA_DIR"
 if pm2 describe zknet-cctv >/dev/null 2>&1; then pm2 stop zknet-cctv; fi
+if pm2 describe zknet-recorder >/dev/null 2>&1; then pm2 stop zknet-recorder; fi   # perekam memakai database yang sama
 [ -f "$DATA_DIR/cctv.db" ] && cp "$DATA_DIR/cctv.db" "$DATA_DIR/cctv.db.bak-$(date +%Y%m%d-%H%M%S)"
 rm -f "$DATA_DIR/cctv.db-wal" "$DATA_DIR/cctv.db-shm"   # sisa WAL lama akan merusak DB baru
 cp "$SRC" "$DATA_DIR/cctv.db"
 chmod 600 "$DATA_DIR/cctv.db"
 echo "Database terpasang di $DATA_DIR/cctv.db"
 pm2 start zknet-cctv 2>/dev/null || pm2 start ecosystem.config.cjs
+if pm2 describe zknet-recorder >/dev/null 2>&1; then pm2 start zknet-recorder; fi
