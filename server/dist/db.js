@@ -8,7 +8,7 @@ export const db = new Database(path.join(config.dataDir, 'cctv.db'));
 db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
 // Catatan: database hanya menyimpan KONFIGURASI (kamera, cluster, admin).
-// Tidak ada video/rekaman yang disimpan.
+// Video rekaman disimpan sebagai file di penyimpanan NVR; di sini hanya indeksnya (tabel recordings).
 db.exec(`
 CREATE TABLE IF NOT EXISTS admins (
   id TEXT PRIMARY KEY,
@@ -54,8 +54,16 @@ export const newId = () => crypto.randomBytes(8).toString('base64url');
 // berulang pada database yang sudah berisi kamera.
 function ensureColumn(table, column, type) {
     const cols = db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
-    if (!cols.includes(column))
+    if (cols.includes(column))
+        return;
+    try {
         db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+    }
+    catch (e) {
+        // Web dan perekam bisa start bersamaan; bila proses lain lebih dulu menambah kolomnya, itu bukan galat.
+        if (!/duplicate column/i.test(e.message))
+            throw e;
+    }
 }
 // Koordinat peta. NULL = belum ditentukan; jangan digambar di (0,0).
 ensureColumn('cameras', 'lat', 'REAL');
@@ -72,6 +80,51 @@ ensureColumn('cameras', 'access_code_enc', 'TEXT');
 // Menaikkan token_version membuat semua cookie admin milik akun itu tidak berlaku.
 ensureColumn('admins', 'last_login_at', 'TEXT');
 ensureColumn('admins', 'token_version', 'INTEGER NOT NULL DEFAULT 1');
+// ---------- NVR ----------
+// recordings.camera_id sengaja TANPA foreign key: menghapus kamera tidak boleh menghapus rekamannya.
+// Waktu rekaman disimpan sebagai epoch milidetik (UTC).
+db.exec(`
+CREATE TABLE IF NOT EXISTS storages (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL UNIQUE,
+  path TEXT NOT NULL UNIQUE,
+  max_used_pct INTEGER NOT NULL DEFAULT 90,
+  enabled INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS camera_recording (
+  camera_id TEXT PRIMARY KEY REFERENCES cameras(id) ON DELETE CASCADE,
+  enabled INTEGER NOT NULL DEFAULT 0,
+  mode TEXT NOT NULL DEFAULT 'direct',
+  storage_id TEXT NOT NULL REFERENCES storages(id),
+  retention_days INTEGER NOT NULL DEFAULT 14,
+  max_gb REAL
+);
+CREATE TABLE IF NOT EXISTS recordings (
+  id TEXT PRIMARY KEY,
+  camera_id TEXT NOT NULL,
+  camera_name TEXT NOT NULL,
+  storage_id TEXT NOT NULL REFERENCES storages(id),
+  rel_path TEXT NOT NULL,
+  started_at INTEGER NOT NULL,
+  ended_at INTEGER NOT NULL,
+  bytes INTEGER NOT NULL,
+  codec TEXT,
+  status TEXT NOT NULL DEFAULT 'ok',
+  locked INTEGER NOT NULL DEFAULT 0,
+  UNIQUE (storage_id, rel_path)
+);
+CREATE INDEX IF NOT EXISTS idx_recordings_camera ON recordings(camera_id, started_at);
+CREATE INDEX IF NOT EXISTS idx_recordings_storage ON recordings(storage_id, started_at);
+CREATE TABLE IF NOT EXISTS recorder_status (
+  camera_id TEXT PRIMARY KEY,
+  state TEXT NOT NULL,
+  message TEXT NOT NULL DEFAULT '',
+  codec TEXT,
+  last_segment_at INTEGER,
+  updated_at INTEGER NOT NULL
+);
+`);
 const DEFAULTS = {
     site_title: 'ZKNet CCTV',
     site_description: 'Pantau kamera CCTV secara langsung.',

@@ -6,7 +6,7 @@ const redact = (s) => s.replace(/(\w+:\/\/)[^@/\s]+@/g, '$1***@');
 /**
  * Mengubah sumber RTSP/RTMP/SRT menjadi HLS agar bisa diputar browser.
  * - Berjalan ON-DEMAND: ffmpeg hanya hidup selama ada penonton, mati setelah idle.
- * - Segmen hanya buffer bergulir di folder sementara (delete_segments) — tidak ada rekaman.
+ * - Segmen hanya buffer bergulir di folder sementara (delete_segments) — rekaman ditangani proses terpisah (recorder.ts).
  */
 class FfmpegManager {
     sessions = new Map();
