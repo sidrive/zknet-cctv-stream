@@ -190,6 +190,14 @@ const MTX = process.env.MEDIAMTX_BIN
 // Butuh MediaMTX sebagai server RTSP: MEDIAMTX_BIN=/path/mediamtx npm test
 test('RTSP -> HLS via ffmpeg on-demand', { skip: !hasFfmpeg || !MTX }, async () => {
   const mtx = spawn(MTX!, [], { stdio: 'ignore', cwd: path.dirname(MTX!) })
+  // Publisher langsung mati bila MediaMTX belum menerima koneksi, jadi tunggu port-nya terbuka dulu.
+  for (let i = 0; i < 50; i++) {
+    const open = await new Promise<boolean>((resolve) => {
+      const c = net.connect(8554, '127.0.0.1', () => { c.destroy(); resolve(true) }).once('error', () => resolve(false))
+    })
+    if (open) break
+    await new Promise((r) => setTimeout(r, 200))
+  }
   rtspSrc = spawn('ffmpeg', ['-re', '-f', 'lavfi', '-i', 'testsrc=size=320x240:rate=10', '-c:v', 'libx264', '-pix_fmt', 'yuv420p',
     '-g', '10', '-f', 'rtsp', '-rtsp_transport', 'tcp', 'rtsp://127.0.0.1:8554/live'], { stdio: 'ignore' })
   try {
